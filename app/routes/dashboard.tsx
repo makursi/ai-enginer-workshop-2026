@@ -3,11 +3,16 @@ import type { Route } from "./+types/dashboard";
 import { getUserEnrolledCourses } from "~/services/enrollmentService";
 import { calculateProgress, getCompletedLessonCount, getTotalLessonCount, getNextIncompleteLesson } from "~/services/progressService";
 import { getCurrentUserId } from "~/lib/session";
+import { getUserById } from "~/services/userService";
+import { getUserGamificationProfile } from "~/services/gamificationService";
+import { UserRole } from "~/db/schema";
 import { Card, CardContent, CardFooter, CardHeader } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { AlertTriangle, BookOpen, CheckCircle2, GraduationCap, PlayCircle } from "lucide-react";
 import { CourseImage } from "~/components/course-image";
+import { LevelBadge } from "~/components/gamification/LevelBadge";
+import { XpProgressBar } from "~/components/gamification/XpProgressBar";
 import { data, isRouteErrorResponse } from "react-router";
 
 export function meta() {
@@ -26,7 +31,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     });
   }
 
+  const currentUser = getUserById(currentUserId);
   const enrolledCourses = getUserEnrolledCourses(currentUserId);
+
+  const gamificationProfile =
+    currentUser?.role === UserRole.Student
+      ? getUserGamificationProfile(currentUserId)
+      : null;
 
   const coursesWithProgress = enrolledCourses.map((enrollment) => {
     const progress = calculateProgress(
@@ -59,7 +70,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const completedCourses = coursesWithProgress.filter((c) => c.isCompleted);
   const inProgressCourses = coursesWithProgress.filter((c) => !c.isCompleted);
 
-  return { inProgressCourses, completedCourses };
+  return { inProgressCourses, completedCourses, gamificationProfile };
 }
 
 function DashboardCardSkeleton() {
@@ -102,7 +113,8 @@ export function HydrateFallback() {
 }
 
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
-  const { inProgressCourses, completedCourses } = loaderData;
+  const { inProgressCourses, completedCourses, gamificationProfile } =
+    loaderData;
   const totalCourses = inProgressCourses.length + completedCourses.length;
 
   return (
@@ -122,6 +134,36 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           Track your learning progress
         </p>
       </div>
+
+      {/* Gamification Summary Card */}
+      {gamificationProfile && (
+        <Card className="mb-8">
+          <CardContent className="p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <LevelBadge
+                  icon={gamificationProfile.icon}
+                  color={gamificationProfile.color}
+                  rankName={gamificationProfile.rankName}
+                />
+                <div>
+                  <p className="text-2xl font-bold">
+                    {gamificationProfile.totalXP} XP
+                  </p>
+                  <p className="text-sm text-muted-foreground">Total earned</p>
+                </div>
+              </div>
+              <div className="min-w-[200px]">
+                <XpProgressBar
+                  totalXP={gamificationProfile.totalXP}
+                  nextLevelXP={gamificationProfile.nextLevelXP}
+                  xpToNextLevel={gamificationProfile.xpToNextLevel}
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {totalCourses === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">

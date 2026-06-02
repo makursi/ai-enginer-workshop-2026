@@ -8,6 +8,7 @@ import {
   enrollments,
   LessonProgressStatus,
 } from "~/db/schema";
+import { awardPoints } from "~/services/gamificationService";
 
 // ─── Progress Service ───
 // Handles lesson completion tracking and course progress calculation.
@@ -58,8 +59,22 @@ export function getLessonProgressForCourse(userId: number, courseId: number) {
 export function markLessonComplete(userId: number, lessonId: number) {
   const existing = getLessonProgress(userId, lessonId);
 
+  // Find the course this lesson belongs to for course-completion detection
+  const courseResult = db
+    .select({ courseId: modules.courseId })
+    .from(lessons)
+    .innerJoin(modules, eq(lessons.moduleId, modules.id))
+    .where(eq(lessons.id, lessonId))
+    .get();
+
+  let xpAwarded = false;
+  let courseCompleted = false;
+
   if (existing) {
-    return db
+    const wasAlreadyCompleted =
+      existing.status === LessonProgressStatus.Completed;
+
+    const result = db
       .update(lessonProgress)
       .set({
         status: LessonProgressStatus.Completed,
@@ -68,9 +83,29 @@ export function markLessonComplete(userId: number, lessonId: number) {
       .where(eq(lessonProgress.id, existing.id))
       .returning()
       .get();
+
+    if (!wasAlreadyCompleted) {
+      awardPoints(userId, 10, "lesson_completed", lessonId);
+      xpAwarded = true;
+    }
+
+    if (xpAwarded && courseResult) {
+      const progress = calculateProgress(
+        userId,
+        courseResult.courseId,
+        false,
+        false,
+      );
+      if (progress === 100) {
+        awardPoints(userId, 100, "course_completed", courseResult.courseId);
+        courseCompleted = true;
+      }
+    }
+
+    return { ...result, xpAwarded, courseCompleted };
   }
 
-  return db
+  const result = db
     .insert(lessonProgress)
     .values({
       userId,
@@ -80,6 +115,24 @@ export function markLessonComplete(userId: number, lessonId: number) {
     })
     .returning()
     .get();
+
+  awardPoints(userId, 10, "lesson_completed", lessonId);
+  xpAwarded = true;
+
+  if (courseResult) {
+    const progress = calculateProgress(
+      userId,
+      courseResult.courseId,
+      false,
+      false,
+    );
+    if (progress === 100) {
+      awardPoints(userId, 100, "course_completed", courseResult.courseId);
+      courseCompleted = true;
+    }
+  }
+
+  return { ...result, xpAwarded, courseCompleted };
 }
 
 export function markLessonInProgress(userId: number, lessonId: number) {

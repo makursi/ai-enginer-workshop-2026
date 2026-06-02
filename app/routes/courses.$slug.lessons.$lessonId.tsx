@@ -301,8 +301,12 @@ export async function action({ params, request }: Route.ActionArgs) {
   const intent = formData.get("intent");
 
   if (intent === "mark-complete") {
-    markLessonComplete(currentUserId, lessonId);
-    return { success: true };
+    const result = markLessonComplete(currentUserId, lessonId);
+    return {
+      success: true,
+      xpAwarded: result.xpAwarded,
+      courseCompleted: result.courseCompleted,
+    };
   }
 
   if (intent === "submit-quiz") {
@@ -393,9 +397,25 @@ export default function LessonViewer({ loaderData }: Route.ComponentProps) {
     fetcher.formData?.get("intent") === "mark-complete";
 
   const justCompleted = fetcher.data?.success;
+  const xpAwarded = fetcher.data?.xpAwarded;
+  const courseCompleted = fetcher.data?.courseCompleted;
 
   const isCompleted =
     lessonStatus === LessonProgressStatus.Completed || justCompleted;
+
+  // Show XP toast when points are awarded
+  useEffect(() => {
+    if (xpAwarded) {
+      toast.success("+10 XP");
+    }
+  }, [xpAwarded]);
+
+  // Show course completion toast
+  useEffect(() => {
+    if (courseCompleted) {
+      toast.success("+100 XP — Course completed!");
+    }
+  }, [courseCompleted]);
 
   // Navigate to next lesson after marking complete
   useEffect(() => {
@@ -792,6 +812,7 @@ function QuizSection({
     grade: string;
     totalCorrect: number;
     totalQuestions: number;
+    xpAwarded: number;
     questionResults: Array<{
       questionId: number;
       correct: boolean;
@@ -856,6 +877,11 @@ function QuizSection({
                   Score: {quizResult.totalCorrect}/{quizResult.totalQuestions} (
                   {Math.round(quizResult.score * 100)}%) — Grade:{" "}
                   {quizResult.grade}
+                  {quizResult.xpAwarded > 0 && (
+                    <span className="ml-2 font-medium text-green-600">
+                      +{quizResult.xpAwarded} XP
+                    </span>
+                  )}
                 </p>
               </div>
             </div>

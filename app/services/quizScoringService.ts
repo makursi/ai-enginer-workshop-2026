@@ -8,6 +8,8 @@ import {
   quizAnswers,
 } from "~/db/schema";
 import Database from "better-sqlite3";
+import { awardPoints } from "~/services/gamificationService";
+import { getBestAttempt } from "~/services/quizService";
 
 const rawDb = new Database("data.db");
 
@@ -237,6 +239,20 @@ export function computeResult(
     const passed = scoreValue > 0.7;
     const grade = calculateGrade(scoreValue);
 
+    // Determine XP award before inserting attempt
+    const previousBest = getBestAttempt(userId, quizId);
+    let xpAwarded = 0;
+
+    if (passed) {
+      if (!previousBest || !previousBest.passed) {
+        awardPoints(userId, 25, "quiz_passed", quizId);
+        xpAwarded = 25;
+      } else if (scoreValue > previousBest.score) {
+        awardPoints(userId, 10, "quiz_improved", quizId);
+        xpAwarded = 10;
+      }
+    }
+
     const attempt = db
       .insert(quizAttempts)
       .values({
@@ -268,6 +284,7 @@ export function computeResult(
       totalCorrect: correct,
       totalQuestions: total,
       questionResults,
+      xpAwarded,
     };
   } catch (e) {
     console.log(e);

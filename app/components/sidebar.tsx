@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { cn } from "~/lib/utils";
 import { UserRole } from "~/db/schema";
 import { UserAvatar } from "~/components/user-avatar";
+import { LevelBadge } from "~/components/gamification/LevelBadge";
+import { XpProgressBar } from "~/components/gamification/XpProgressBar";
 import {
   BookOpen,
   LayoutDashboard,
@@ -24,6 +26,16 @@ interface CurrentUser {
   avatarUrl: string | null;
 }
 
+interface GamificationProfile {
+  totalXP: number;
+  level: number;
+  rankName: string;
+  icon: string;
+  color: string;
+  nextLevelXP: number | null;
+  xpToNextLevel: number;
+}
+
 interface RecentCourse {
   courseId: number;
   title: string;
@@ -38,6 +50,7 @@ interface SidebarProps {
   currentUser: CurrentUser | null;
   recentCourses?: RecentCourse[];
   isTeamAdmin?: boolean;
+  gamificationProfile?: GamificationProfile | null;
 }
 
 interface NavItem {
@@ -96,6 +109,7 @@ export function Sidebar({
   currentUser,
   recentCourses = [],
   isTeamAdmin = false,
+  gamificationProfile = null,
 }: SidebarProps) {
   const currentUserRole = currentUser?.role ?? null;
   const [isDark, setIsDark] = useState(false);
@@ -206,6 +220,23 @@ export function Sidebar({
           {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           {isDark ? "Light Mode" : "Dark Mode"}
         </button>
+
+        {gamificationProfile && (
+          <div className="space-y-1.5 rounded-md px-2 py-2">
+            <LevelBadge
+              icon={gamificationProfile.icon}
+              color={gamificationProfile.color}
+              rankName={gamificationProfile.rankName}
+              size="sm"
+            />
+            <XpProgressBar
+              totalXP={gamificationProfile.totalXP}
+              nextLevelXP={gamificationProfile.nextLevelXP}
+              xpToNextLevel={gamificationProfile.xpToNextLevel}
+              size="sm"
+            />
+          </div>
+        )}
 
         {currentUser && (
           <div className="flex items-center gap-3 rounded-md px-3 py-2">

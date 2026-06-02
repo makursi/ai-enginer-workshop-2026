@@ -13,6 +13,8 @@ import {
 } from "~/services/progressService";
 import { getCountryTierInfo, COUNTRIES } from "~/lib/ppp";
 import { isTeamAdmin } from "~/services/teamService";
+import { getUserGamificationProfile } from "~/services/gamificationService";
+import { UserRole } from "~/db/schema";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const users = getAllUsers();
@@ -46,6 +48,11 @@ export async function loader({ request }: Route.LoaderArgs) {
       })
     : [];
 
+  const gamificationProfile =
+    currentUserId && currentUser?.role === UserRole.Student
+      ? getUserGamificationProfile(currentUserId)
+      : null;
+
   return {
     users: users.map((u) => ({ id: u.id, name: u.name, role: u.role })),
     currentUser: currentUser
@@ -57,6 +64,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         }
       : null,
     recentCourses,
+    gamificationProfile,
     devCountry,
     countryTierInfo,
     countries: COUNTRIES,
@@ -69,6 +77,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
     users,
     currentUser,
     recentCourses,
+    gamificationProfile,
     devCountry,
     countryTierInfo,
     countries,
@@ -81,6 +90,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         currentUser={currentUser}
         recentCourses={recentCourses}
         isTeamAdmin={userIsTeamAdmin}
+        gamificationProfile={gamificationProfile}
       />
       <main className="flex-1 overflow-y-auto">
         <Outlet />
